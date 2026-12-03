@@ -6,94 +6,58 @@ import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import ModalContainer from './components/Modal';
 import { SEARCH_QUERIES } from './data/queries';
-  // Tecnologia & Programação
-  'tecnologia', 'desenvolvimento web', 'react ts', 'programação python',
-  'inteligencia artificial', 'computação em nuvem', 'segurança da informação',
-  'gadgets lançamentos', 'smartphones 2026', 'teclado mecanico',
-
-  // Notícias & Informações Gerais
-  'noticias hoje', 'clima hoje', 'previsão do tempo', 'cotação do dolar',
-  'bolsa de valores', 'ultimas noticias brasil', 'mercado financeiro',
-  'impostos 2026', 'eleições candidatos',
-
-  // Entretenimento, Cinema & Música
-  'jogos pc', 'cinema', 'musica pop', 'lançamentos da netflix',
-  'melhores filmes 2026', 'series para maratonar', 'jogos ps5',
-  'animes da temporada', 'fatos curiosos', 'livros mais vendidos',
-  'shows perto de mim', 'podcasts brasileiros', 'kpop novidades',
-
-  // Viagens & Lugares
-  'viagens brasil', 'turismo em sp', 'praias do nordeste',
-  'destinos internacionais', 'dicas de viagem', 'pousadas no interior',
-  'passagens baratas', 'roterios de viagem', 'pontos turísticos rio',
-
-  // Esportes & Vida Saudável
-  'futebol ao vivo', 'tabela do brasileirão', 'campeonato brasileiro',
-  'exercicios em casa', 'treino de musculação', 'alimentos saudaveis',
-  'resultados do futebol', 'formula 1 calendario',
-  'nba placar', 'corrida de rua iniciantes', 'yoga para flexibilidade',
-
-  // Culinária & Gastronomia
-  'receitas fáceis', 'bodo de cenoura simples', 'sobremesas rapidas',
-  'jantar rapido e facil', 'receitas airfryer', 'pratos vegetarianos',
-  'cafés especiais', 'pão caseiro receita', 'comida brasileira típica',
-
-  // Casa, Trabalho & Estilo de Vida
-  'decoração sala pequena', 'dicas de organização', 'carreiras em tecnologia',
-  'trabalho remoto vagas', 'dicas de produtividade', 'plantas para apartamento',
-  'cuidados com pets', 'jardinagem para iniciantes', 'economia domestica',
-  'dicas de estudos', 'ingles para iniciantes', 'como fazer meditação',
-  'minimalismo simples', 'limpeza ecologica casa',
-
-  // Finanças & Investimentos
-  'investir em renda fixa', 'tesouro direto', 'carteira de ações',
-  'cripto hoje', 'conta digital sem tarifa', 'como sair das dívidas',
-
-  // Moda & Beleza
-  'tendencias de moda', 'maquiagem natural', 'cabelos cacheados cuidados',
-  'skincare rotina simples', 'roupas sustentáveis',
-
-  // Educação & Carreira
-  'cursos gratuitos online', 'faculdade eaD', 'certificações de ti',
-  'redação enem dicas', 'primeiro emprego dicas',
-
-  // Saúde & Bem-estar
-  'sono de qualidade', 'terapia online', 'ansiedade como lidar',
-  'alimentação para emagrecer', 'postura no trabalho',
-
-  // Sustentabilidade & Meio Ambiente
-  'reciclagem em casa', 'energia solar residencial', 'consumo consciente',
-  'compostagem caseira',
-
-  // Automóveis & Mobilidade
-  'carros eletricos 2026', 'tabela fipe consulta', 'dicas de direction',
-  'moto manutenção basica', 'apps de mobilidade urbana'
-];
 
 function App() {
   const [numSearches, setNumSearches] = useState<string>('25');
-  const [data, setData] = useState<string[]>([]);
+  const [data, setData] = useState<string[]>(SEARCH_QUERIES);
   const [openedWindows, setOpenedWindows] = useState<Set<Window>>(
     new Set<Window>()
   );
   const [searchedQueries, setSearchedQueries] = useState<Set<string>>(
     new Set<string>()
   );
+  const [sessionHistory, setSessionHistory] = useState<string[]>([]);
   const [isSearching, setIsSearching] = useState<boolean>(false);
   const [progress, setProgress] = useState<{ done: number; total: number }>({
     done: 0,
     total: 0,
   });
+  const [countdown, setCountdown] = useState<number>(0);
+  const [delayMin, setDelayMin] = useState<string>('5');
+  const [delayMax, setDelayMax] = useState<string>('10');
+  const [singleTabMode, setSingleTabMode] = useState<boolean>(false);
+
   const isSearchingRef = useRef<boolean>(false);
+  const singleTabWindowRef = useRef<Window | null>(null);
 
   useEffect(() => {
     setData(SEARCH_QUERIES);
   }, []);
 
-  const simulateSearch = async () => {
-    // Intervalo entre 5 e 10 segundos
-    const delay = Math.floor(Math.random() * 5000) + 5000;
-    return new Promise((resolve) => setTimeout(resolve, delay));
+  const getDelayMs = (): number => {
+    const min = Math.max(1, parseInt(delayMin, 10) || 5) * 1000;
+    const max = Math.max(min, (parseInt(delayMax, 10) || 10) * 1000);
+    return Math.floor(Math.random() * (max - min + 1)) + min;
+  };
+
+  const simulateSearch = async (ms: number) => {
+    const seconds = Math.ceil(ms / 1000);
+    setCountdown(seconds);
+    return new Promise<void>((resolve) => {
+      let remaining = seconds;
+      const interval = setInterval(() => {
+        remaining -= 1;
+        setCountdown(remaining > 0 ? remaining : 0);
+        if (remaining <= 0) {
+          clearInterval(interval);
+        }
+      }, 1000);
+      setTimeout(() => {
+        clearInterval(interval);
+        setCountdown(0);
+        resolve();
+      }, ms);
+    });
   };
 
   function getRandomSearchQuery(): string {
@@ -141,11 +105,25 @@ function App() {
         searchQuery
       )}&FORM=ANNTA1&PC=U531`;
 
-      // Abre a aba de forma síncrona (antes do await) para evitar bloqueio de pop-up
-      const newTab = window.open(searchUrl, '_blank');
+      let newTab: Window | null = null;
+      if (singleTabMode) {
+        if (singleTabWindowRef.current && !singleTabWindowRef.current.closed) {
+          singleTabWindowRef.current.location.href = searchUrl;
+          newTab = singleTabWindowRef.current;
+        } else {
+          newTab = window.open(searchUrl, 'bing-search-bot');
+          singleTabWindowRef.current = newTab;
+        }
+      } else {
+        newTab = window.open(searchUrl, '_blank');
+      }
+
       if (newTab) {
-        setOpenedWindows((prev) => new Set(prev).add(newTab));
+        if (!singleTabMode) {
+          setOpenedWindows((prev) => new Set(prev).add(newTab as Window));
+        }
         setSearchedQueries((prev) => new Set(prev).add(searchQuery));
+        setSessionHistory((prev) => [...prev, searchQuery]);
         setProgress((prev) => ({ ...prev, done: prev.done + 1 }));
       } else {
         toast.error('Pop-up blocked. Please allow pop-ups for this site.');
@@ -153,11 +131,13 @@ function App() {
         break;
       }
 
-      await simulateSearch();
+      const delay = getDelayMs();
+      await simulateSearch(delay);
     }
 
     isSearchingRef.current = false;
     setIsSearching(false);
+    setCountdown(0);
 
     if (stopped) {
       toast.info('Upcoming searches have been stopped.');
@@ -188,7 +168,7 @@ function App() {
   };
 
   const closeAllTabsHandler = () => {
-    if (openedWindows.size < 1) {
+    if (openedWindows.size < 1 && !singleTabWindowRef.current) {
       toast('No tabs are open.');
       return;
     }
@@ -199,31 +179,123 @@ function App() {
         // ignore
       }
     });
+    if (singleTabWindowRef.current) {
+      try {
+        singleTabWindowRef.current.close();
+      } catch {
+        // ignore
+      }
+      singleTabWindowRef.current = null;
+    }
     setOpenedWindows(new Set<Window>());
     toast('All tabs are closed.');
   };
 
+  const clearHistory = () => {
+    setSessionHistory([]);
+    setSearchedQueries(new Set<string>());
+    toast('Session history cleared.');
+  };
+
+  const handleImportQueries = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const text = String(reader.result || '');
+        let queries: string[] = [];
+        try {
+          const parsed = JSON.parse(text);
+          if (Array.isArray(parsed)) {
+            queries = parsed.map((q) => String(q).trim()).filter(Boolean);
+          }
+        } catch {
+          queries = text
+            .split(/\r?\n/)
+            .map((q) => q.trim())
+            .filter(Boolean);
+        }
+        if (queries.length > 0) {
+          setData(queries);
+          setSearchedQueries(new Set<string>());
+          toast(`Imported ${queries.length} queries.`);
+        } else {
+          toast.error('No queries found in file.');
+        }
+      } catch {
+        toast.error('Failed to import queries.');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
   return (
     <>
-      <div className="font-sans flex flex-col items-center justify-center h-[calc(100vh-56px)] gap-4">
+      <div className="font-sans flex flex-col items-center justify-center min-h-[calc(100vh-56px)] gap-4 py-6">
         <ToastContainer />
         <h1 className="text-center text-4xl font-bold text-orange-300">
           Bing Search Bot
         </h1>
-        <Input
-          label="Number of Searches:"
-          type="number"
-          id="numSearches"
-          value={numSearches}
-          min={1}
-          max={50}
-          onChange={handleNumSearchesChange}
-        />
+
+        <div className="flex flex-col gap-3 items-center">
+          <Input
+            label="Number of Searches:"
+            type="number"
+            id="numSearches"
+            value={numSearches}
+            min={1}
+            max={50}
+            onChange={handleNumSearchesChange}
+          />
+
+          <div className="flex gap-2 items-end">
+            <Input
+              label="Min delay (s):"
+              type="number"
+              id="delayMin"
+              value={delayMin}
+              min={1}
+              onChange={(e) => setDelayMin(e.target.value)}
+            />
+            <Input
+              label="Max delay (s):"
+              type="number"
+              id="delayMax"
+              value={delayMax}
+              min={1}
+              onChange={(e) => setDelayMax(e.target.value)}
+            />
+          </div>
+
+          <label className="flex items-center gap-2 text-sm text-orange-200">
+            <input
+              type="checkbox"
+              checked={singleTabMode}
+              onChange={(e) => setSingleTabMode(e.target.checked)}
+            />
+            Single tab mode
+          </label>
+
+          <label className="text-sm text-orange-200 cursor-pointer">
+            Import queries (txt/json):
+            <input
+              type="file"
+              accept=".txt,.json"
+              onChange={handleImportQueries}
+              className="ml-2 text-xs"
+            />
+          </label>
+        </div>
+
         {isSearching && (
           <p className="text-sm text-orange-200">
             Progress: {progress.done}/{progress.total}
+            {countdown > 0 && ` · next in ${countdown}s`}
           </p>
         )}
+
         <div className="flex justify-between gap-2 flex-row">
           <Button onClick={scheduleSearches} disabled={isSearching}>
             Start Searches
@@ -232,9 +304,32 @@ function App() {
             Stop Searches
           </Button>
         </div>
-        <Button onClick={closeAllTabsHandler} disabled={openedWindows.size < 1}>
+        <Button onClick={closeAllTabsHandler}>
           Close all Tabs
         </Button>
+
+        {sessionHistory.length > 0 && (
+          <div className="w-full max-w-md">
+            <div className="flex justify-between items-center mb-1">
+              <span className="text-sm text-orange-200">
+                Session history ({sessionHistory.length})
+              </span>
+              <button
+                type="button"
+                onClick={clearHistory}
+                className="text-xs text-orange-300 hover:text-orange-400"
+              >
+                Clear
+              </button>
+            </div>
+            <ul className="text-xs text-gray-300 max-h-40 overflow-auto border border-orange-300/30 rounded p-2">
+              {sessionHistory.map((q, i) => (
+                <li key={`${q}-${i}`}>{q}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         <ModalContainer />
       </div>
       <footer className="text-center text-sm text-white flex flex-col justify-center items-center p-2">
