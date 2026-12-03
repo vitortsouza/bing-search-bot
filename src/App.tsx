@@ -199,7 +199,7 @@ function App() {
             onChange={(e) => setNumSearches(e.target.value)}
           />
 
-          <div className="flex gap-2 items-end">
+          <div className="flex flex-col md:flex-row gap-2 items-stretch md:items-end">
             <Input
               label="Min delay (s):"
               type="number"
