@@ -2,7 +2,6 @@ import React from 'react';
 
 interface ButtonProps {
   onClick?: () => void;
-  text?: string;
   disabled?: boolean;
   children?: React.ReactNode;
   type?: 'button' | 'submit' | 'reset';
@@ -10,7 +9,6 @@ interface ButtonProps {
 
 const Button: React.FC<ButtonProps> = ({
   onClick,
-  text,
   disabled = false,
   children,
   type = 'button',
@@ -26,7 +24,7 @@ const Button: React.FC<ButtonProps> = ({
           : 'cursor-pointer hover:bg-[#ff982a]'
       }`}
     >
-      {children ? children : text}
+      {children}
     </button>
   );
 };

@@ -29,7 +29,7 @@ export const SEARCH_QUERIES: string[] = [
   'nba placar', 'corrida de rua iniciantes', 'yoga para flexibilidade',
 
   // Culinária & Gastronomia
-  'receitas fáceis', 'bodo de cenoura simples', 'sobremesas rapidas',
+  'receitas fáceis', 'bolo de cenoura simples', 'sobremesas rapidas',
   'jantar rapido e facil', 'receitas airfryer', 'pratos vegetarianos',
   'cafés especiais', 'pão caseiro receita', 'comida brasileira típica',
 

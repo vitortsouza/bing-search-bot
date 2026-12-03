@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Analytics } from '@vercel/analytics/react';
 import Input from './components/Input';
 import Button from './components/Button';
@@ -9,7 +9,7 @@ import { SEARCH_QUERIES } from './data/queries';
 
 function App() {
   const [numSearches, setNumSearches] = useState<string>('25');
-  const [data, setData] = useState<string[]>(SEARCH_QUERIES);
+  const [queries, setQueries] = useState<string[]>(SEARCH_QUERIES);
   const [openedWindows, setOpenedWindows] = useState<Set<Window>>(
     new Set<Window>()
   );
@@ -30,27 +30,17 @@ function App() {
   const isSearchingRef = useRef<boolean>(false);
   const singleTabWindowRef = useRef<Window | null>(null);
 
-  useEffect(() => {
-    setData(SEARCH_QUERIES);
-  }, []);
-
   const getDelayMs = (): number => {
     const min = Math.max(1, parseInt(delayMin, 10) || 5) * 1000;
     const max = Math.max(min, (parseInt(delayMax, 10) || 10) * 1000);
     return Math.floor(Math.random() * (max - min + 1)) + min;
   };
 
-  const simulateSearch = async (ms: number) => {
-    const seconds = Math.ceil(ms / 1000);
-    setCountdown(seconds);
+  const simulateSearch = (ms: number) => {
+    setCountdown(Math.ceil(ms / 1000));
     return new Promise<void>((resolve) => {
-      let remaining = seconds;
       const interval = setInterval(() => {
-        remaining -= 1;
-        setCountdown(remaining > 0 ? remaining : 0);
-        if (remaining <= 0) {
-          clearInterval(interval);
-        }
+        setCountdown((prev) => Math.max(prev - 1, 0));
       }, 1000);
       setTimeout(() => {
         clearInterval(interval);
@@ -61,27 +51,12 @@ function App() {
   };
 
   function getRandomSearchQuery(): string {
-    const available = data.filter((query) => !searchedQueries.has(query));
-
-    if (available.length === 0) {
-      const randomIndex = Math.floor(Math.random() * data.length);
-      return data[randomIndex];
-    }
-
-    const randomIndex = Math.floor(Math.random() * available.length);
-    return available[randomIndex];
+    const remaining = queries.filter((query) => !searchedQueries.has(query));
+    const pool = remaining.length > 0 ? remaining : queries;
+    return pool[Math.floor(Math.random() * pool.length)];
   }
 
   const scheduleSearches = async () => {
-    if (!numSearches) {
-      toast.info('Please enter the number of searches.');
-      return;
-    }
-    if (!data || data.length === 0) {
-      toast.error('No search queries found. Error in fetching data.');
-      return;
-    }
-
     const numSearchesInt = parseInt(numSearches, 10);
     if (isNaN(numSearchesInt) || numSearchesInt < 1 || numSearchesInt > 50) {
       toast.error('Number of searches must be between 1 and 50.');
@@ -118,18 +93,17 @@ function App() {
         newTab = window.open(searchUrl, '_blank');
       }
 
-      if (newTab) {
-        if (!singleTabMode) {
-          setOpenedWindows((prev) => new Set(prev).add(newTab as Window));
-        }
-        setSearchedQueries((prev) => new Set(prev).add(searchQuery));
-        setSessionHistory((prev) => [...prev, searchQuery]);
-        setProgress((prev) => ({ ...prev, done: prev.done + 1 }));
-      } else {
+      if (!newTab) {
         toast.error('Pop-up blocked. Please allow pop-ups for this site.');
         stopped = true;
         break;
       }
+
+      const tab = newTab;
+      setOpenedWindows((prev) => new Set(prev).add(tab));
+      setSearchedQueries((prev) => new Set(prev).add(searchQuery));
+      setSessionHistory((prev) => [...prev, searchQuery]);
+      setProgress((prev) => ({ ...prev, done: prev.done + 1 }));
 
       const delay = getDelayMs();
       await simulateSearch(delay);
@@ -139,22 +113,8 @@ function App() {
     setIsSearching(false);
     setCountdown(0);
 
-    if (stopped) {
-      toast.info('Upcoming searches have been stopped.');
-    } else {
+    if (!stopped) {
       toast.success('All searches have been completed.', { autoClose: false });
-    }
-  };
-
-  const handleNumSearchesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-    if (value === '') {
-      setNumSearches('');
-    } else {
-      const num = parseInt(value, 10);
-      if (!isNaN(num) && num >= 1 && num <= 50) {
-        setNumSearches(value);
-      }
     }
   };
 
@@ -168,25 +128,18 @@ function App() {
   };
 
   const closeAllTabsHandler = () => {
-    if (openedWindows.size < 1 && !singleTabWindowRef.current) {
+    if (openedWindows.size === 0) {
       toast('No tabs are open.');
       return;
     }
-    openedWindows.forEach((searchWindow) => {
+    openedWindows.forEach((tab) => {
       try {
-        searchWindow.close();
+        tab.close();
       } catch {
         // ignore
       }
     });
-    if (singleTabWindowRef.current) {
-      try {
-        singleTabWindowRef.current.close();
-      } catch {
-        // ignore
-      }
-      singleTabWindowRef.current = null;
-    }
+    singleTabWindowRef.current = null;
     setOpenedWindows(new Set<Window>());
     toast('All tabs are closed.');
   };
@@ -202,30 +155,26 @@ function App() {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
+      const text = String(reader.result || '');
+      let imported: string[] = [];
       try {
-        const text = String(reader.result || '');
-        let queries: string[] = [];
-        try {
-          const parsed = JSON.parse(text);
-          if (Array.isArray(parsed)) {
-            queries = parsed.map((q) => String(q).trim()).filter(Boolean);
-          }
-        } catch {
-          queries = text
-            .split(/\r?\n/)
-            .map((q) => q.trim())
-            .filter(Boolean);
-        }
-        if (queries.length > 0) {
-          setData(queries);
-          setSearchedQueries(new Set<string>());
-          toast(`Imported ${queries.length} queries.`);
-        } else {
-          toast.error('No queries found in file.');
+        const parsed = JSON.parse(text);
+        if (Array.isArray(parsed)) {
+          imported = parsed.map((q) => String(q).trim()).filter(Boolean);
         }
       } catch {
-        toast.error('Failed to import queries.');
+        imported = text
+          .split(/\r?\n/)
+          .map((q) => q.trim())
+          .filter(Boolean);
       }
+      if (imported.length === 0) {
+        toast.error('No queries found in file.');
+        return;
+      }
+      setQueries(imported);
+      setSearchedQueries(new Set<string>());
+      toast(`Imported ${imported.length} queries.`);
     };
     reader.readAsText(file);
     e.target.value = '';
@@ -247,7 +196,7 @@ function App() {
             value={numSearches}
             min={1}
             max={50}
-            onChange={handleNumSearchesChange}
+            onChange={(e) => setNumSearches(e.target.value)}
           />
 
           <div className="flex gap-2 items-end">

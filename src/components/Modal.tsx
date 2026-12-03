@@ -31,7 +31,7 @@ const ModalContainer: React.FC = () => {
               <li>Enter the number of searches (Max: 50 in single search).</li>
               <li>
                 The query will be randomly generated and searched at a random
-                interval between 5s and 10s.
+                interval between the configured min and max delay.
               </li>
               <li>The searches will be opened in new tabs.</li>
               <li>You can stop searching while searching.</li>
