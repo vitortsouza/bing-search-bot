@@ -181,7 +181,7 @@ function App() {
 
   return (
     <>
-      <div className="font-sans flex flex-col items-center justify-center min-h-[calc(100vh-56px)] gap-4 py-6 bg-white dark:bg-[#121212]">
+      <div className="font-sans flex flex-col items-center justify-center min-h-[calc(100vh-56px)] gap-4 py-6 bg-white dark:bg-[#121212] text-black dark:text-white">
         <ToastContainer />
         <h1 className="text-center text-4xl font-bold text-orange-600 dark:text-orange-300">
           Bing Search Bot
