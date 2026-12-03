@@ -226,13 +226,13 @@ function App() {
             Single tab mode
           </label>
 
-          <label className="text-sm text-orange-700 dark:text-orange-200 cursor-pointer">
-            Import queries (txt/json):
+          <label className="flex flex-col items-center gap-1 text-sm text-orange-700 dark:text-orange-200 cursor-pointer">
+            <span>Import queries (txt/json):</span>
             <input
               type="file"
               accept=".txt,.json"
               onChange={handleImportQueries}
-              className="ml-2 text-xs"
+              className="text-xs"
             />
           </label>
         </div>
