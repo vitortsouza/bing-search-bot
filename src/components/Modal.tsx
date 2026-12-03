@@ -1,44 +1,54 @@
-import React from 'react';
-import { Modal } from 'antd';
-import { InfoCircleOutlined } from '@ant-design/icons';
-
-const config = {
-  title: <div className="text-orange-400">Info</div>,
-  icon: <InfoCircleOutlined style={{ color: '#FB923C' }} />,
-
-  content: (
-    <>
-      <p>1. Enter the number of searches (Max: 50 in single search). </p>
-      <p>
-        2. The query will be randomly generated and searched randomly between
-        the 5s to 10s interval.
-      </p>
-      <p>3. The searches will be opened in new tabs. </p>
-      <p>4. You can stop searching while searching</p>
-      <p>5. You can close all the tabs at once </p>
-    </>
-  ),
-};
+import React, { useState } from 'react';
 
 const ModalContainer: React.FC = () => {
-  const [modal, contextHolder] = Modal.useModal();
+  const [open, setOpen] = useState<boolean>(false);
 
   return (
     <>
-      <div
-        onClick={async () => {
-          modal.info({
-            maskClosable: true,
-            ...config,
-            footer: null,
-            closable: true,
-          });
-        }}
-        className="text-orange-300 cursor-pointer hover:text-orange-400"
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="text-orange-300 cursor-pointer hover:text-orange-400 bg-transparent border-none p-0 text-base"
       >
         Instruction
-      </div>
-      {contextHolder}
+      </button>
+      {open && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+          onClick={() => setOpen(false)}
+        >
+          <div
+            className="bg-[#242424] text-white rounded-lg p-6 max-w-md w-full mx-4 border border-orange-300"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 id="modal-title" className="text-orange-400 text-lg font-bold mb-3">
+              Info
+            </h2>
+            <ol className="list-decimal list-inside space-y-1 text-sm">
+              <li>Enter the number of searches (Max: 50 in single search).</li>
+              <li>
+                The query will be randomly generated and searched at a random
+                interval between 5s and 10s.
+              </li>
+              <li>The searches will be opened in new tabs.</li>
+              <li>You can stop searching while searching.</li>
+              <li>You can close all the tabs at once.</li>
+            </ol>
+            <div className="mt-4 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="bg-orange-300 text-[#242424] rounded-md px-4 py-1"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 };
