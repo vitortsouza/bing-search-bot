@@ -13,9 +13,7 @@ function App() {
   const [openedWindows, setOpenedWindows] = useState<Set<Window>>(
     new Set<Window>()
   );
-  const [searchedQueries, setSearchedQueries] = useState<Set<string>>(
-    new Set<string>()
-  );
+  const searchedQueriesRef = useRef<Set<string>>(new Set<string>());
   const [sessionHistory, setSessionHistory] = useState<string[]>([]);
   const [isSearching, setIsSearching] = useState<boolean>(false);
   const [progress, setProgress] = useState<{ done: number; total: number }>({
@@ -51,7 +49,9 @@ function App() {
   };
 
   function getRandomSearchQuery(): string {
-    const remaining = queries.filter((query) => !searchedQueries.has(query));
+    const remaining = queries.filter(
+      (query) => !searchedQueriesRef.current.has(query)
+    );
     const pool = remaining.length > 0 ? remaining : queries;
     return pool[Math.floor(Math.random() * pool.length)];
   }
@@ -100,7 +100,7 @@ function App() {
       }
 
       setOpenedWindows((prev) => new Set(prev).add(tab));
-      setSearchedQueries((prev) => new Set(prev).add(searchQuery));
+      searchedQueriesRef.current.add(searchQuery);
       setSessionHistory((prev) => [...prev, searchQuery]);
       setProgress((prev) => ({ ...prev, done: prev.done + 1 }));
 
@@ -145,7 +145,7 @@ function App() {
 
   const clearHistory = () => {
     setSessionHistory([]);
-    setSearchedQueries(new Set<string>());
+    searchedQueriesRef.current = new Set<string>();
     toast('Session history cleared.');
   };
 
@@ -172,7 +172,7 @@ function App() {
         return;
       }
       setQueries(imported);
-      setSearchedQueries(new Set<string>());
+      searchedQueriesRef.current = new Set<string>();
       toast(`Imported ${imported.length} queries.`);
     };
     reader.readAsText(file);
