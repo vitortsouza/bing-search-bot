@@ -57,6 +57,36 @@ function App() {
     return Math.floor(Math.random() * (max - min + 1)) + min;
   };
 
+  const getDelayError = (
+    minValue: string,
+    maxValue: string
+  ): string | null => {
+    const min = parseInt(minValue, 10);
+    const max = parseInt(maxValue, 10);
+    if (Number.isNaN(min) || min < 1) {
+      return 'Min delay must be at least 1.';
+    }
+    if (Number.isNaN(max)) {
+      return 'Max delay must be a number.';
+    }
+    if (max < min) {
+      return 'Max delay must be greater than or equal to min delay.';
+    }
+    return null;
+  };
+
+  const handleDelayMinChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setDelayMin(e.target.value);
+    const error = getDelayError(e.target.value, delayMax);
+    if (error) toast.error(error);
+  };
+
+  const handleDelayMaxChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setDelayMax(e.target.value);
+    const error = getDelayError(delayMin, e.target.value);
+    if (error) toast.error(error);
+  };
+
   const countdownTimersRef = useRef<{
     interval?: ReturnType<typeof setInterval>;
     timeout?: ReturnType<typeof setTimeout>;
@@ -113,6 +143,11 @@ function App() {
       toast.error(
         'Number of searches cannot exceed the number of unique queries.'
       );
+      return;
+    }
+    const delayError = getDelayError(delayMin, delayMax);
+    if (delayError) {
+      toast.error(delayError);
       return;
     }
 
@@ -283,7 +318,7 @@ function App() {
               id="delayMin"
               value={delayMin}
               min={1}
-              onChange={(e) => setDelayMin(e.target.value)}
+              onChange={handleDelayMinChange}
             />
             <Input
               label="Max delay (s):"
@@ -291,7 +326,7 @@ function App() {
               id="delayMax"
               value={delayMax}
               min={1}
-              onChange={(e) => setDelayMax(e.target.value)}
+              onChange={handleDelayMaxChange}
             />
           </div>
 
