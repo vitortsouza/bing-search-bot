@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Analytics } from '@vercel/analytics/react';
 import Input from './components/Input';
 import Button from './components/Button';
@@ -42,7 +42,9 @@ function App() {
     window.localStorage.setItem('theme', theme);
   }, [theme]);
 
-  const toggleTheme = () => setTheme(theme === 'dark' ? 'light' : 'dark');
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
 
   const isSearchingRef = useRef<boolean>(false);
   const singleTabWindowRef = useRef<Window | null>(null);
@@ -136,14 +138,14 @@ function App() {
     }
   };
 
-  const stopSearches = () => {
+  const stopSearches = useCallback(() => {
     if (!isSearching) {
       toast('No searches are running.');
       return;
     }
     isSearchingRef.current = false;
     toast('Upcoming searches have been stopped.');
-  };
+  }, [isSearching]);
 
   const closeAllTabsHandler = () => {
     if (openedWindows.size === 0) {
@@ -198,6 +200,20 @@ function App() {
     e.target.value = '';
   };
 
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 't' || e.key === 'T') {
+        toggleTheme();
+      } else if (e.key === 'Escape') {
+        if (isSearchingRef.current) {
+          stopSearches();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [toggleTheme, stopSearches]);
+
   return (
     <>
       <div className="font-sans flex flex-col items-center justify-center min-h-[calc(100vh-56px)] gap-4 py-6 bg-white dark:bg-[#121212] text-black dark:text-white">
@@ -219,6 +235,11 @@ function App() {
             min={1}
             max={50}
             onChange={(e) => setNumSearches(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !isSearchingRef.current) {
+                scheduleSearches();
+              }
+            }}
           />
 
           <div className="flex flex-col md:flex-row gap-2 items-stretch md:items-end">

@@ -1,7 +1,16 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 const ModalContainer: React.FC = () => {
   const [open, setOpen] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [open]);
 
   return (
     <>
@@ -30,8 +39,20 @@ const ModalContainer: React.FC = () => {
             <ol className="list-decimal list-inside space-y-1 text-sm">
               <li>Enter the number of searches (Max: 50 in single search).</li>
               <li>
-                The query will be randomly generated and searched at a random
-                interval between the configured min and max delay.
+                Press Enter in the "Number of Searches:" field to start
+                searches (when no search is running).
+              </li>
+              <li>
+                Press Esc to stop searches if they are running;
+                otherwise it closes this dialog.
+              </li>
+              <li>
+                Press T (or use the theme toggle button) to switch
+                between light and dark mode.
+              </li>
+              <li>
+                The query will be randomly generated and searched at a
+                random interval between the configured min and max delay.
               </li>
               <li>The searches will be opened in new tabs.</li>
               <li>You can stop searching while searching.</li>

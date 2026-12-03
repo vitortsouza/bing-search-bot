@@ -15,6 +15,13 @@ Bing Search Bot é uma aplicação web em React que automatiza buscas no Bing a 
 - Contagem regressiva para a próxima busca.
 - Parar buscas e fechar todas as abas abertas.
 - Instruções de uso em modal acessível.
+- Botão para trocar de tema manualmente (claro/escuro).
+
+## Atalhos de teclado
+
+- `Enter` no campo "Number of Searches:" inicia as buscas (quando nenhuma busca está em andamento).
+- `Esc` interrompe as buscas em andamento (se houver) ou fecha o modal de instruções.
+- `T` alterna entre o tema claro e escuro (mesmo do botão de troca de tema).
 
 ## Uso
 
