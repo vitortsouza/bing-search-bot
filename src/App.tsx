@@ -36,7 +36,7 @@ const LOCAL_SEARCH_QUERIES = [
   'nba placar', 'corrida de rua iniciantes', 'yoga para flexibilidade',
 
   // Culinária & Gastronomia
-  'receitas fáceis', 'bolo de cenoura simples', 'sobremesas rapidas',
+  'receitas fáceis', 'bodo de cenoura simples', 'sobremesas rapidas',
   'jantar rapido e facil', 'receitas airfryer', 'pratos vegetarianos',
   'cafés especiais', 'pão caseiro receita', 'comida brasileira típica',
 
@@ -75,77 +75,96 @@ const LOCAL_SEARCH_QUERIES = [
 function App() {
   const [numSearches, setNumSearches] = useState<string>('25');
   const [data, setData] = useState<string[]>([]);
-  const [searchQueryWindowSet, setSearchQueryWindowSet] = useState<Set<Window>>(
+  const [openedWindows, setOpenedWindows] = useState<Set<Window>>(
     new Set<Window>()
   );
-  const [searchQuerySet, setSearchQuerySet] = useState<Set<string>>(
+  const [searchedQueries, setSearchedQueries] = useState<Set<string>>(
     new Set<string>()
   );
+  const [isSearching, setIsSearching] = useState<boolean>(false);
+  const [progress, setProgress] = useState<{ done: number; total: number }>({
+    done: 0,
+    total: 0,
+  });
   const isSearchingRef = useRef<boolean>(false);
 
-  async function fetchSearchQueries() {
-    // Usa diretamente os termos locais
-    setData(LOCAL_SEARCH_QUERIES);
-  }
-
   useEffect(() => {
-    fetchSearchQueries();
+    setData(LOCAL_SEARCH_QUERIES);
   }, []);
 
   const simulateSearch = async () => {
-    // Intervalo ajustado de 6 a 10 segundos
-    const delay = Math.floor(Math.random() * 6000) + 6000; // Aguarda entre 6 e 12 segundos
+    // Intervalo entre 5 e 10 segundos
+    const delay = Math.floor(Math.random() * 5000) + 5000;
     return new Promise((resolve) => setTimeout(resolve, delay));
   };
 
   function getRandomSearchQuery(): string {
-  // Filtra apenas as buscas da lista local que ainda NÃO foram realizadas neste lote
-  const availableQueries = data.filter((query) => !searchQuerySet.has(query));
+    const available = data.filter((query) => !searchedQueries.has(query));
 
-  // Se já tiver usado todas as palavras da lista, limpa o histórico para reutilizá-las
-  if (availableQueries.length === 0) {
-    const randomIndex = Math.floor(Math.random() * data.length);
-    return data[randomIndex];
+    if (available.length === 0) {
+      const randomIndex = Math.floor(Math.random() * data.length);
+      return data[randomIndex];
+    }
+
+    const randomIndex = Math.floor(Math.random() * available.length);
+    return available[randomIndex];
   }
-
-  // Sorteia uma palavra unicamente entre as disponíveis
-  const randomIndex = Math.floor(Math.random() * availableQueries.length);
-  return availableQueries[randomIndex];
-}
 
   const scheduleSearches = async () => {
     if (!numSearches) {
-      toast.info('Please enter both number of searches and delay time.');
+      toast.info('Please enter the number of searches.');
       return;
     }
-    if (data && data.length > 0) {
-      const numSearchesInt = parseInt(numSearches, 10);
-      isSearchingRef.current = true;
-      toast(
-        `Bing searches have been initiated with ${numSearchesInt} searches.`
-      );
-
-      for (let i = 0; i < numSearchesInt; i++) {
-        if (!isSearchingRef.current) {
-          break;
-        }
-        const searchQuery = getRandomSearchQuery();
-        await simulateSearch();
-        const searchUrl = `https://www.bing.com/search?pglt=2083&q=${encodeURIComponent(
-          searchQuery
-        )}&FORM=ANNTA1&PC=U531`;
-
-        const newTab =
-          isSearchingRef.current && window.open(searchUrl, '_blank');
-        if (newTab) {
-          setSearchQueryWindowSet((prev) => prev.add(newTab as Window));
-          setSearchQuerySet((prev) => prev.add(searchUrl));
-        }
-      }
-      isSearchingRef.current = false;
-      toast.success('All searches have been completed.', { autoClose: false });
-    } else {
+    if (!data || data.length === 0) {
       toast.error('No search queries found. Error in fetching data.');
+      return;
+    }
+
+    const numSearchesInt = parseInt(numSearches, 10);
+    if (isNaN(numSearchesInt) || numSearchesInt < 1 || numSearchesInt > 50) {
+      toast.error('Number of searches must be between 1 and 50.');
+      return;
+    }
+
+    isSearchingRef.current = true;
+    setIsSearching(true);
+    setProgress({ done: 0, total: numSearchesInt });
+    toast(`Bing searches have been initiated with ${numSearchesInt} searches.`);
+
+    let stopped = false;
+    for (let i = 0; i < numSearchesInt; i++) {
+      if (!isSearchingRef.current) {
+        stopped = true;
+        break;
+      }
+
+      const searchQuery = getRandomSearchQuery();
+      const searchUrl = `https://www.bing.com/search?pglt=2083&q=${encodeURIComponent(
+        searchQuery
+      )}&FORM=ANNTA1&PC=U531`;
+
+      // Abre a aba de forma síncrona (antes do await) para evitar bloqueio de pop-up
+      const newTab = window.open(searchUrl, '_blank');
+      if (newTab) {
+        setOpenedWindows((prev) => new Set(prev).add(newTab));
+        setSearchedQueries((prev) => new Set(prev).add(searchQuery));
+        setProgress((prev) => ({ ...prev, done: prev.done + 1 }));
+      } else {
+        toast.error('Pop-up blocked. Please allow pop-ups for this site.');
+        stopped = true;
+        break;
+      }
+
+      await simulateSearch();
+    }
+
+    isSearchingRef.current = false;
+    setIsSearching(false);
+
+    if (stopped) {
+      toast.info('Upcoming searches have been stopped.');
+    } else {
+      toast.success('All searches have been completed.', { autoClose: false });
     }
   };
 
@@ -155,35 +174,35 @@ function App() {
       setNumSearches('');
     } else {
       const num = parseInt(value, 10);
-      if (num >= 1 && num <= 50) {
+      if (!isNaN(num) && num >= 1 && num <= 50) {
         setNumSearches(value);
       }
     }
   };
 
   const stopSearches = () => {
-    if (searchQueryWindowSet.size < 1) {
+    if (!isSearching) {
       toast('No searches are running.');
       return;
     }
-    if (searchQueryWindowSet.size > 0) {
-      isSearchingRef.current = false;
-      toast('Upcoming all searches have been stopped.');
-    }
+    isSearchingRef.current = false;
+    toast('Upcoming searches have been stopped.');
   };
 
   const closeAllTabsHandler = () => {
-    if (searchQueryWindowSet.size < 1) {
+    if (openedWindows.size < 1) {
       toast('No tabs are open.');
       return;
     }
-    if (searchQueryWindowSet.size > 0) {
-      toast('All tabs are closed.');
-    }
-    searchQueryWindowSet.forEach((searchQuery) => {
-      searchQuery.close();
+    openedWindows.forEach((searchWindow) => {
+      try {
+        searchWindow.close();
+      } catch {
+        // ignore
+      }
     });
-    setSearchQueryWindowSet(new Set<Window>());
+    setOpenedWindows(new Set<Window>());
+    toast('All tabs are closed.');
   };
 
   return (
@@ -202,13 +221,22 @@ function App() {
           max={50}
           onChange={handleNumSearchesChange}
         />
+        {isSearching && (
+          <p className="text-sm text-orange-200">
+            Progress: {progress.done}/{progress.total}
+          </p>
+        )}
         <div className="flex justify-between gap-2 flex-row">
-          <Button onClick={scheduleSearches} disabled={isSearchingRef.current}>
+          <Button onClick={scheduleSearches} disabled={isSearching}>
             Start Searches
           </Button>
-          <Button onClick={stopSearches}>Stop Searches</Button>
+          <Button onClick={stopSearches} disabled={!isSearching}>
+            Stop Searches
+          </Button>
         </div>
-        <Button onClick={closeAllTabsHandler}>Close all Tabs</Button>
+        <Button onClick={closeAllTabsHandler} disabled={openedWindows.size < 1}>
+          Close all Tabs
+        </Button>
         <ModalContainer />
       </div>
       <footer className="text-center text-sm text-white flex flex-col justify-center items-center p-2">
