@@ -5,9 +5,7 @@ import Button from './components/Button';
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import ModalContainer from './components/Modal';
-
-// Lista de buscas locais (colocada no topo para evitar erros de referência)
-const LOCAL_SEARCH_QUERIES = [
+import { SEARCH_QUERIES } from './data/queries';
   // Tecnologia & Programação
   'tecnologia', 'desenvolvimento web', 'react ts', 'programação python',
   'inteligencia artificial', 'computação em nuvem', 'segurança da informação',
@@ -89,7 +87,7 @@ function App() {
   const isSearchingRef = useRef<boolean>(false);
 
   useEffect(() => {
-    setData(LOCAL_SEARCH_QUERIES);
+    setData(SEARCH_QUERIES);
   }, []);
 
   const simulateSearch = async () => {
