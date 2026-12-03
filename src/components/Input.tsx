@@ -13,7 +13,7 @@ const Input: React.FC<InputProps> = ({ label, type, ...rest }) => {
       <input
         {...rest}
         type={type ?? 'text'}
-        className='w-40 md:w-64 bg-[#242424] text-white p-2 text-base border border-[#fdba74] rounded-md focus:outline-none focus:ring-1 focus:ring-[#ffa13d]'
+        className='w-40 md:w-64 bg-white dark:bg-[#242424] text-black dark:text-white p-2 text-base border border-[#fdba74] rounded-md focus:outline-none focus:ring-1 focus:ring-[#ffa13d]'
       />
     </div>
   );

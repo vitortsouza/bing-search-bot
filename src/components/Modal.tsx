@@ -8,7 +8,7 @@ const ModalContainer: React.FC = () => {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="text-orange-300 cursor-pointer hover:text-orange-400 bg-transparent border-none p-0 text-base"
+        className="text-orange-600 dark:text-orange-300 cursor-pointer hover:text-orange-500 dark:hover:text-orange-400 bg-transparent border-none p-0 text-base"
       >
         Instruction
       </button>
@@ -21,10 +21,10 @@ const ModalContainer: React.FC = () => {
           onClick={() => setOpen(false)}
         >
           <div
-            className="bg-[#242424] text-white rounded-lg p-6 max-w-md w-full mx-4 border border-orange-300"
+            className="bg-white dark:bg-[#242424] text-black dark:text-white rounded-lg p-6 max-w-md w-full mx-4 border border-orange-300"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 id="modal-title" className="text-orange-400 text-lg font-bold mb-3">
+            <h2 id="modal-title" className="text-orange-600 dark:text-orange-400 text-lg font-bold mb-3">
               Info
             </h2>
             <ol className="list-decimal list-inside space-y-1 text-sm">

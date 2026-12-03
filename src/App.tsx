@@ -80,26 +80,25 @@ function App() {
         searchQuery
       )}&FORM=ANNTA1&PC=U531`;
 
-      let newTab: Window | null = null;
+      let tab: Window | null = null;
       if (singleTabMode) {
         if (singleTabWindowRef.current && !singleTabWindowRef.current.closed) {
           singleTabWindowRef.current.location.href = searchUrl;
-          newTab = singleTabWindowRef.current;
+          tab = singleTabWindowRef.current;
         } else {
-          newTab = window.open(searchUrl, 'bing-search-bot');
-          singleTabWindowRef.current = newTab;
+          tab = window.open(searchUrl, 'bing-search-bot');
+          singleTabWindowRef.current = tab;
         }
       } else {
-        newTab = window.open(searchUrl, '_blank');
+        tab = window.open(searchUrl, '_blank');
       }
 
-      if (!newTab) {
+      if (!tab) {
         toast.error('Pop-up blocked. Please allow pop-ups for this site.');
         stopped = true;
         break;
       }
 
-      const tab = newTab;
       setOpenedWindows((prev) => new Set(prev).add(tab));
       setSearchedQueries((prev) => new Set(prev).add(searchQuery));
       setSessionHistory((prev) => [...prev, searchQuery]);
@@ -182,9 +181,9 @@ function App() {
 
   return (
     <>
-      <div className="font-sans flex flex-col items-center justify-center min-h-[calc(100vh-56px)] gap-4 py-6">
+      <div className="font-sans flex flex-col items-center justify-center min-h-[calc(100vh-56px)] gap-4 py-6 bg-white dark:bg-[#121212]">
         <ToastContainer />
-        <h1 className="text-center text-4xl font-bold text-orange-300">
+        <h1 className="text-center text-4xl font-bold text-orange-600 dark:text-orange-300">
           Bing Search Bot
         </h1>
 
@@ -218,7 +217,7 @@ function App() {
             />
           </div>
 
-          <label className="flex items-center gap-2 text-sm text-orange-200">
+          <label className="flex items-center gap-2 text-sm text-orange-700 dark:text-orange-200">
             <input
               type="checkbox"
               checked={singleTabMode}
@@ -227,7 +226,7 @@ function App() {
             Single tab mode
           </label>
 
-          <label className="text-sm text-orange-200 cursor-pointer">
+          <label className="text-sm text-orange-700 dark:text-orange-200 cursor-pointer">
             Import queries (txt/json):
             <input
               type="file"
@@ -239,7 +238,7 @@ function App() {
         </div>
 
         {isSearching && (
-          <p className="text-sm text-orange-200">
+          <p className="text-sm text-orange-700 dark:text-orange-200">
             Progress: {progress.done}/{progress.total}
             {countdown > 0 && ` · next in ${countdown}s`}
           </p>
@@ -260,18 +259,18 @@ function App() {
         {sessionHistory.length > 0 && (
           <div className="w-full max-w-md">
             <div className="flex justify-between items-center mb-1">
-              <span className="text-sm text-orange-200">
+              <span className="text-sm text-orange-700 dark:text-orange-200">
                 Session history ({sessionHistory.length})
               </span>
               <button
                 type="button"
                 onClick={clearHistory}
-                className="text-xs text-orange-300 hover:text-orange-400"
+                className="text-xs text-orange-600 dark:text-orange-300 hover:text-orange-500 dark:hover:text-orange-400"
               >
                 Clear
               </button>
             </div>
-            <ul className="text-xs text-gray-300 max-h-40 overflow-auto border border-orange-300/30 rounded p-2">
+            <ul className="text-xs text-gray-600 dark:text-gray-300 max-h-40 overflow-auto border border-orange-300/30 rounded p-2">
               {sessionHistory.map((q, i) => (
                 <li key={`${q}-${i}`}>{q}</li>
               ))}
@@ -281,8 +280,8 @@ function App() {
 
         <ModalContainer />
       </div>
-      <footer className="text-center text-sm text-white flex flex-col justify-center items-center p-2">
-        <span className="text-orange-300">
+      <footer className="text-center text-sm text-black dark:text-white flex flex-col justify-center items-center p-2">
+        <span className="text-orange-700 dark:text-orange-300">
           Bing Search Bot
         </span>
       </footer>
