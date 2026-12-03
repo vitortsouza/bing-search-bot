@@ -4,9 +4,7 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string;
 }
 
-
 const Input: React.FC<InputProps> = ({ label, type, ...rest }) => {
-
   return (
     <div className='flex flex-col justify-center items-center gap-2'>
       <label htmlFor={rest.id}>{label}</label>
