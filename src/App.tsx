@@ -57,17 +57,40 @@ function App() {
     return Math.floor(Math.random() * (max - min + 1)) + min;
   };
 
+  const countdownTimersRef = useRef<{
+    interval?: ReturnType<typeof setInterval>;
+    timeout?: ReturnType<typeof setTimeout>;
+  }>({});
+
+  const clearCountdownTimers = useCallback(() => {
+    if (countdownTimersRef.current.interval) {
+      clearInterval(countdownTimersRef.current.interval);
+    }
+    if (countdownTimersRef.current.timeout) {
+      clearTimeout(countdownTimersRef.current.timeout);
+    }
+    countdownTimersRef.current = {};
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearCountdownTimers();
+    };
+  }, [clearCountdownTimers]);
+
   const simulateSearch = (ms: number) => {
     setCountdown(Math.ceil(ms / 1000));
     return new Promise<void>((resolve) => {
       const interval = setInterval(() => {
         setCountdown((prev) => Math.max(prev - 1, 0));
       }, 1000);
-      setTimeout(() => {
+      const timeout = setTimeout(() => {
         clearInterval(interval);
+        countdownTimersRef.current = {};
         setCountdown(0);
         resolve();
       }, ms);
+      countdownTimersRef.current = { interval, timeout };
     });
   };
 
@@ -153,8 +176,9 @@ function App() {
       return;
     }
     isSearchingRef.current = false;
+    clearCountdownTimers();
     toast('Upcoming searches have been stopped.');
-  }, [isSearching]);
+  }, [isSearching, clearCountdownTimers]);
 
   const closeAllTabsHandler = () => {
     if (openedWindows.size === 0) {
