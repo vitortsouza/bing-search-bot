@@ -83,6 +83,13 @@ function App() {
       toast.error('Number of searches must be between 1 and 50.');
       return;
     }
+    const uniqueQueriesCount = new Set(queries).size;
+    if (numSearchesInt > uniqueQueriesCount) {
+      toast.error(
+        'Number of searches cannot exceed the number of unique queries.'
+      );
+      return;
+    }
 
     isSearchingRef.current = true;
     setIsSearching(true);
