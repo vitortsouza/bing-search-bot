@@ -25,7 +25,7 @@ function App() {
   const [countdown, setCountdown] = useState<number>(0);
   const [delayMin, setDelayMin] = useState<string>('5');
   const [delayMax, setDelayMax] = useState<string>('10');
-  const [singleTabMode, setSingleTabMode] = useState<boolean>(false);
+  const [singleTabMode, setSingleTabMode] = useState<boolean>(true);
 
   const isSearchingRef = useRef<boolean>(false);
   const singleTabWindowRef = useRef<Window | null>(null);
