@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Analytics } from '@vercel/analytics/react';
 import Input from './components/Input';
 import Button from './components/Button';
@@ -6,6 +6,16 @@ import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import ModalContainer from './components/Modal';
 import { SEARCH_QUERIES } from './data/queries';
+
+type Theme = 'light' | 'dark';
+
+const getInitialTheme = (): Theme => {
+  const stored = window.localStorage.getItem('theme');
+  if (stored === 'light' || stored === 'dark') return stored;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches
+    ? 'dark'
+    : 'light';
+};
 
 function App() {
   const [numSearches, setNumSearches] = useState<string>('25');
@@ -24,6 +34,15 @@ function App() {
   const [delayMin, setDelayMin] = useState<string>('5');
   const [delayMax, setDelayMax] = useState<string>('10');
   const [singleTabMode, setSingleTabMode] = useState<boolean>(true);
+  const [theme, setTheme] = useState<Theme>(getInitialTheme);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    document.documentElement.style.colorScheme = theme;
+    window.localStorage.setItem('theme', theme);
+  }, [theme]);
+
+  const toggleTheme = () => setTheme(theme === 'dark' ? 'light' : 'dark');
 
   const isSearchingRef = useRef<boolean>(false);
   const singleTabWindowRef = useRef<Window | null>(null);
@@ -186,6 +205,10 @@ function App() {
         <h1 className="text-center text-4xl font-bold text-orange-600 dark:text-orange-300">
           Bing Search Bot
         </h1>
+
+        <Button onClick={toggleTheme}>
+          {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+        </Button>
 
         <div className="flex flex-col gap-3 items-center">
           <Input
