@@ -34,6 +34,8 @@ function App() {
   const [delayMin, setDelayMin] = useState<string>('5');
   const [delayMax, setDelayMax] = useState<string>('10');
   const [singleTabMode, setSingleTabMode] = useState<boolean>(true);
+  const [importFileName, setImportFileName] = useState<string>('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [theme, setTheme] = useState<Theme>(getInitialTheme);
 
   useEffect(() => {
@@ -180,6 +182,7 @@ function App() {
   const handleImportQueries = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setImportFileName(file.name);
     const reader = new FileReader();
     reader.onload = () => {
       const text = String(reader.result || '');
@@ -277,15 +280,24 @@ function App() {
             Single tab mode
           </label>
 
-          <label className="flex flex-col items-center gap-1 text-sm text-orange-700 dark:text-orange-200 cursor-pointer">
-            <span>Import queries (txt/json):</span>
+          <div className="flex flex-col items-center gap-1">
+            <span className="text-sm text-orange-700 dark:text-orange-200">
+              Import queries (txt/json):
+            </span>
             <input
               type="file"
               accept=".txt,.json"
               onChange={handleImportQueries}
-              className="text-xs"
+              ref={fileInputRef}
+              className="hidden"
             />
-          </label>
+            <Button onClick={() => fileInputRef.current?.click()}>
+              Choose file
+            </Button>
+            {importFileName && (
+              <span className="text-xs">{importFileName}</span>
+            )}
+          </div>
         </div>
 
         {isSearching && (
