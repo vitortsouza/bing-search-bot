@@ -43,8 +43,8 @@ const ModalContainer: React.FC = () => {
                 searches (when no search is running).
               </li>
               <li>
-                Press Esc to stop searches if they are running;
-                otherwise it closes this dialog.
+                Press Esc to stop searches if they are running (and to
+                close this dialog).
               </li>
               <li>
                 Press T (or use the theme toggle button) to switch

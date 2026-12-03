@@ -77,13 +77,14 @@ function App() {
 
   const handleDelayMinChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setDelayMin(e.target.value);
-    const error = getDelayError(e.target.value, delayMax);
-    if (error) toast.error(error);
   };
 
   const handleDelayMaxChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setDelayMax(e.target.value);
-    const error = getDelayError(delayMin, e.target.value);
+  };
+
+  const handleDelayBlur = () => {
+    const error = getDelayError(delayMin, delayMax);
     if (error) toast.error(error);
   };
 
@@ -91,6 +92,7 @@ function App() {
     interval?: ReturnType<typeof setInterval>;
     timeout?: ReturnType<typeof setTimeout>;
   }>({});
+  const simulateResolveRef = useRef<(() => void) | null>(null);
 
   const clearCountdownTimers = useCallback(() => {
     if (countdownTimersRef.current.interval) {
@@ -100,17 +102,33 @@ function App() {
       clearTimeout(countdownTimersRef.current.timeout);
     }
     countdownTimersRef.current = {};
+    // Resolve the pending simulateSearch promise so scheduleSearches can finish.
+    if (simulateResolveRef.current) {
+      const resolve = simulateResolveRef.current;
+      simulateResolveRef.current = null;
+      setCountdown(0);
+      resolve();
+    }
   }, []);
 
   useEffect(() => {
     return () => {
-      clearCountdownTimers();
+      // On unmount, just clear timers without resolving (component is gone).
+      if (countdownTimersRef.current.interval) {
+        clearInterval(countdownTimersRef.current.interval);
+      }
+      if (countdownTimersRef.current.timeout) {
+        clearTimeout(countdownTimersRef.current.timeout);
+      }
+      countdownTimersRef.current = {};
+      simulateResolveRef.current = null;
     };
-  }, [clearCountdownTimers]);
+  }, []);
 
   const simulateSearch = (ms: number) => {
     setCountdown(Math.ceil(ms / 1000));
     return new Promise<void>((resolve) => {
+      simulateResolveRef.current = resolve;
       const interval = setInterval(() => {
         setCountdown((prev) => Math.max(prev - 1, 0));
       }, 1000);
@@ -118,6 +136,7 @@ function App() {
         clearInterval(interval);
         countdownTimersRef.current = {};
         setCountdown(0);
+        simulateResolveRef.current = null;
         resolve();
       }, ms);
       countdownTimersRef.current = { interval, timeout };
@@ -271,6 +290,14 @@ function App() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      const isTyping =
+        tag === 'input' ||
+        tag === 'textarea' ||
+        tag === 'select' ||
+        !!target?.isContentEditable;
+      if (isTyping) return;
       if (e.key === 't' || e.key === 'T') {
         toggleTheme();
       } else if (e.key === 'Escape') {
@@ -291,9 +318,15 @@ function App() {
           Bing Search Bot
         </h1>
 
-        <Button onClick={toggleTheme}>
-          {theme === 'dark' ? 'Light mode' : 'Dark mode'}
-        </Button>
+        <button
+          type="button"
+          onClick={toggleTheme}
+          aria-label="Toggle theme"
+          title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+          className="bg-orange-300 text-[#242424] rounded-full w-9 h-9 flex items-center justify-center text-lg transition-colors cursor-pointer hover:bg-[#ff982a]"
+        >
+          {theme === 'dark' ? '☀' : '☾'}
+        </button>
 
         <div className="flex flex-col gap-3 items-center">
           <Input
@@ -319,6 +352,7 @@ function App() {
               value={delayMin}
               min={1}
               onChange={handleDelayMinChange}
+              onBlur={handleDelayBlur}
             />
             <Input
               label="Max delay (s):"
@@ -327,6 +361,7 @@ function App() {
               value={delayMax}
               min={1}
               onChange={handleDelayMaxChange}
+              onBlur={handleDelayBlur}
             />
           </div>
 
@@ -339,24 +374,7 @@ function App() {
             Single tab mode
           </label>
 
-          <div className="flex flex-col items-center gap-1">
-            <span className="text-sm text-orange-700 dark:text-orange-200">
-              Import queries (txt/json):
-            </span>
-            <input
-              type="file"
-              accept=".txt,.json"
-              onChange={handleImportQueries}
-              ref={fileInputRef}
-              className="hidden"
-            />
-            <Button onClick={() => fileInputRef.current?.click()}>
-              Choose file
-            </Button>
-            {importFileName && (
-              <span className="text-xs">{importFileName}</span>
-            )}
-          </div>
+
         </div>
 
         {isSearching && (
@@ -366,17 +384,39 @@ function App() {
           </p>
         )}
 
-        <div className="flex justify-between gap-2 flex-row">
+        <div className="flex justify-center gap-2 flex-row flex-wrap">
           <Button onClick={scheduleSearches} disabled={isSearching}>
             Start Searches
           </Button>
           <Button onClick={stopSearches} disabled={!isSearching}>
             Stop Searches
           </Button>
+          <Button onClick={closeAllTabsHandler}>
+            Close all Tabs
+          </Button>
         </div>
-        <Button onClick={closeAllTabsHandler}>
-          Close all Tabs
-        </Button>
+
+        <div className="flex flex-col items-center gap-1">
+          <span className="text-sm text-orange-700 dark:text-orange-200">
+            Import queries (txt/json):
+          </span>
+          <input
+            type="file"
+            accept=".txt,.json"
+            onChange={handleImportQueries}
+            ref={fileInputRef}
+            className="hidden"
+          />
+          <Button
+            size="sm"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            Choose file
+          </Button>
+          {importFileName && (
+            <span className="text-xs">{importFileName}</span>
+          )}
+        </div>
 
         {sessionHistory.length > 0 && (
           <div className="w-full max-w-md">
