@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Analytics } from '@vercel/analytics/react';
 import Input from './components/Input';
 import Button from './components/Button';
 import { ToastContainer, toast } from 'react-toastify';
@@ -9,16 +8,80 @@ import { SEARCH_QUERIES } from './data/queries';
 
 type Theme = 'light' | 'dark';
 
+const MAX_SEARCHES = 50;
+const MAX_DELAY_SECONDS = 300;
+const MAX_IMPORT_BYTES = 1_000_000;
+const MAX_IMPORT_QUERIES = 500;
+
 const getInitialTheme = (): Theme => {
-  const stored = window.localStorage.getItem('theme');
-  if (stored === 'light' || stored === 'dark') return stored;
+  try {
+    const stored = window.localStorage.getItem('theme');
+    if (stored === 'light' || stored === 'dark') return stored;
+  } catch {
+    // localStorage can throw when storage is blocked.
+  }
   return window.matchMedia('(prefers-color-scheme: dark)').matches
     ? 'dark'
     : 'light';
 };
 
+const getNumSearchesError = (value: string): string | null => {
+  const parsed = Number(value);
+  if (value.trim() === '' || !Number.isInteger(parsed)) {
+    return 'Enter a whole number.';
+  }
+  if (parsed < 1 || parsed > MAX_SEARCHES) {
+    return `Number of searches must be between 1 and ${MAX_SEARCHES}.`;
+  }
+  return null;
+};
+
+const getDelayError = (minValue: string, maxValue: string): string | null => {
+  const min = Number(minValue);
+  const max = Number(maxValue);
+  if (minValue.trim() === '' || !Number.isInteger(min)) {
+    return 'Min delay must be a whole number.';
+  }
+  if (min < 1) {
+    return 'Min delay must be at least 1.';
+  }
+  if (min > MAX_DELAY_SECONDS) {
+    return `Min delay must be ${MAX_DELAY_SECONDS} or less.`;
+  }
+  if (maxValue.trim() === '' || !Number.isInteger(max)) {
+    return 'Max delay must be a whole number.';
+  }
+  if (max > MAX_DELAY_SECONDS) {
+    return `Max delay must be ${MAX_DELAY_SECONDS} or less.`;
+  }
+  if (max < min) {
+    return 'Max delay must be greater than or equal to min delay.';
+  }
+  return null;
+};
+
+const parseQueryFile = (text: string): string[] => {
+  let imported: string[] = [];
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (Array.isArray(parsed)) {
+      imported = parsed
+        .filter((q) => typeof q === 'string' || typeof q === 'number')
+        .map((q) => String(q).trim())
+        .filter(Boolean);
+    }
+  } catch {
+    imported = text
+      .split(/\r?\n/)
+      .map((q) => q.trim())
+      .filter(Boolean);
+  }
+  return Array.from(new Set(imported)).slice(0, MAX_IMPORT_QUERIES);
+};
+
 function App() {
   const [numSearches, setNumSearches] = useState<string>('25');
+  const [numSearchesError, setNumSearchesError] = useState<string | null>(null);
   const [queries, setQueries] = useState<string[]>(SEARCH_QUERIES);
   const [openedWindows, setOpenedWindows] = useState<Set<Window>>(
     new Set<Window>()
@@ -33,15 +96,21 @@ function App() {
   const [countdown, setCountdown] = useState<number>(0);
   const [delayMin, setDelayMin] = useState<string>('5');
   const [delayMax, setDelayMax] = useState<string>('10');
+  const [delayError, setDelayError] = useState<string | null>(null);
   const [singleTabMode, setSingleTabMode] = useState<boolean>(true);
   const [importFileName, setImportFileName] = useState<string>('');
+  const [modalOpen, setModalOpen] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [theme, setTheme] = useState<Theme>(getInitialTheme);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
     document.documentElement.style.colorScheme = theme;
-    window.localStorage.setItem('theme', theme);
+    try {
+      window.localStorage.setItem('theme', theme);
+    } catch {
+      // Ignore storage errors (private mode, blocked storage).
+    }
   }, [theme]);
 
   const toggleTheme = useCallback(() => {
@@ -49,43 +118,35 @@ function App() {
   }, []);
 
   const isSearchingRef = useRef<boolean>(false);
+  const runIdRef = useRef<number>(0);
   const singleTabWindowRef = useRef<Window | null>(null);
 
   const getDelayMs = (): number => {
-    const min = Math.max(1, parseInt(delayMin, 10) || 5) * 1000;
-    const max = Math.max(min, (parseInt(delayMax, 10) || 10) * 1000);
+    const minSeconds = Math.max(
+      1,
+      Math.min(MAX_DELAY_SECONDS, Number(delayMin) || 5)
+    );
+    const maxSeconds = Math.max(
+      minSeconds,
+      Math.min(MAX_DELAY_SECONDS, Number(delayMax) || 10)
+    );
+    const min = minSeconds * 1000;
+    const max = maxSeconds * 1000;
     return Math.floor(Math.random() * (max - min + 1)) + min;
-  };
-
-  const getDelayError = (
-    minValue: string,
-    maxValue: string
-  ): string | null => {
-    const min = parseInt(minValue, 10);
-    const max = parseInt(maxValue, 10);
-    if (Number.isNaN(min) || min < 1) {
-      return 'Min delay must be at least 1.';
-    }
-    if (Number.isNaN(max)) {
-      return 'Max delay must be a number.';
-    }
-    if (max < min) {
-      return 'Max delay must be greater than or equal to min delay.';
-    }
-    return null;
   };
 
   const handleDelayMinChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setDelayMin(e.target.value);
+    setDelayError(null);
   };
 
   const handleDelayMaxChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setDelayMax(e.target.value);
+    setDelayError(null);
   };
 
   const handleDelayBlur = () => {
-    const error = getDelayError(delayMin, delayMax);
-    if (error) toast.error(error);
+    setDelayError(getDelayError(delayMin, delayMax));
   };
 
   const countdownTimersRef = useRef<{
@@ -113,7 +174,9 @@ function App() {
 
   useEffect(() => {
     return () => {
-      // On unmount, just clear timers without resolving (component is gone).
+      // On unmount, stop the run and release the pending promise so the loop ends.
+      isSearchingRef.current = false;
+      runIdRef.current += 1;
       if (countdownTimersRef.current.interval) {
         clearInterval(countdownTimersRef.current.interval);
       }
@@ -121,7 +184,9 @@ function App() {
         clearTimeout(countdownTimersRef.current.timeout);
       }
       countdownTimersRef.current = {};
+      const resolve = simulateResolveRef.current;
       simulateResolveRef.current = null;
+      resolve?.();
     };
   }, []);
 
@@ -129,9 +194,10 @@ function App() {
     setCountdown(Math.ceil(ms / 1000));
     return new Promise<void>((resolve) => {
       simulateResolveRef.current = resolve;
+      const deadline = Date.now() + ms;
       const interval = setInterval(() => {
-        setCountdown((prev) => Math.max(prev - 1, 0));
-      }, 1000);
+        setCountdown(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
+      }, 250);
       const timeout = setTimeout(() => {
         clearInterval(interval);
         countdownTimersRef.current = {};
@@ -151,33 +217,48 @@ function App() {
     return pool[Math.floor(Math.random() * pool.length)];
   }
 
+  const getUnusedQueries = (): string[] =>
+    Array.from(new Set(queries)).filter(
+      (query) => !searchedQueriesRef.current.has(query)
+    );
+
   const scheduleSearches = async () => {
-    const numSearchesInt = parseInt(numSearches, 10);
-    if (isNaN(numSearchesInt) || numSearchesInt < 1 || numSearchesInt > 50) {
-      toast.error('Number of searches must be between 1 and 50.');
+    if (isSearchingRef.current) return;
+
+    const numError = getNumSearchesError(numSearches);
+    if (numError) {
+      setNumSearchesError(numError);
+      toast.error(numError);
       return;
     }
-    const uniqueQueriesCount = new Set(queries).size;
-    if (numSearchesInt > uniqueQueriesCount) {
+    const numSearchesInt = Number(numSearches);
+
+    const delayValidationError = getDelayError(delayMin, delayMax);
+    if (delayValidationError) {
+      setDelayError(delayValidationError);
+      toast.error(delayValidationError);
+      return;
+    }
+
+    const unusedQueriesCount = getUnusedQueries().length;
+    if (numSearchesInt > unusedQueriesCount) {
       toast.error(
-        'Number of searches cannot exceed the number of unique queries.'
+        `Number of searches cannot exceed the number of unused queries (${unusedQueriesCount}).`
       );
       return;
     }
-    const delayError = getDelayError(delayMin, delayMax);
-    if (delayError) {
-      toast.error(delayError);
-      return;
-    }
 
+    const runId = ++runIdRef.current;
     isSearchingRef.current = true;
     setIsSearching(true);
     setProgress({ done: 0, total: numSearchesInt });
-    toast(`Bing searches have been initiated with ${numSearchesInt} searches.`);
+    toast(
+      `Bing searches have been initiated with ${numSearchesInt} searches.`
+    );
 
     let stopped = false;
     for (let i = 0; i < numSearchesInt; i++) {
-      if (!isSearchingRef.current) {
+      if (runId !== runIdRef.current || !isSearchingRef.current) {
         stopped = true;
         break;
       }
@@ -211,9 +292,14 @@ function App() {
       setSessionHistory((prev) => [...prev, searchQuery]);
       setProgress((prev) => ({ ...prev, done: prev.done + 1 }));
 
-      const delay = getDelayMs();
-      await simulateSearch(delay);
+      // Do not wait after the last search: nothing runs after it.
+      if (i < numSearchesInt - 1) {
+        await simulateSearch(getDelayMs());
+      }
     }
+
+    // A newer run (or unmount) owns the state now.
+    if (runId !== runIdRef.current) return;
 
     isSearchingRef.current = false;
     setIsSearching(false);
@@ -235,11 +321,14 @@ function App() {
   }, [isSearching, clearCountdownTimers]);
 
   const closeAllTabsHandler = () => {
-    if (openedWindows.size === 0) {
+    const openTabs = Array.from(openedWindows).filter((tab) => !tab.closed);
+    if (openTabs.length === 0) {
+      singleTabWindowRef.current = null;
+      setOpenedWindows(new Set<Window>());
       toast('No tabs are open.');
       return;
     }
-    openedWindows.forEach((tab) => {
+    openTabs.forEach((tab) => {
       try {
         tab.close();
       } catch {
@@ -259,33 +348,28 @@ function App() {
 
   const handleImportQueries = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    setImportFileName(file.name);
+    if (file.size > MAX_IMPORT_BYTES) {
+      toast.error('File is too large. The limit is 1 MB.');
+      return;
+    }
     const reader = new FileReader();
+    reader.onerror = () => {
+      toast.error('Could not read the file. Please try again.');
+    };
     reader.onload = () => {
-      const text = String(reader.result || '');
-      let imported: string[] = [];
-      try {
-        const parsed = JSON.parse(text);
-        if (Array.isArray(parsed)) {
-          imported = parsed.map((q) => String(q).trim()).filter(Boolean);
-        }
-      } catch {
-        imported = text
-          .split(/\r?\n/)
-          .map((q) => q.trim())
-          .filter(Boolean);
-      }
+      const imported = parseQueryFile(String(reader.result ?? ''));
       if (imported.length === 0) {
         toast.error('No queries found in file.');
         return;
       }
       setQueries(imported);
+      setImportFileName(file.name);
       searchedQueriesRef.current = new Set<string>();
       toast(`Imported ${imported.length} queries.`);
     };
     reader.readAsText(file);
-    e.target.value = '';
   };
 
   useEffect(() => {
@@ -298,9 +382,11 @@ function App() {
         tag === 'select' ||
         !!target?.isContentEditable;
       if (isTyping) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === 't' || e.key === 'T') {
         toggleTheme();
       } else if (e.key === 'Escape') {
+        if (modalOpen) return; // The modal handles its own Escape.
         if (isSearchingRef.current) {
           stopSearches();
         }
@@ -308,12 +394,15 @@ function App() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [toggleTheme, stopSearches]);
+  }, [toggleTheme, stopSearches, modalOpen]);
+
+  const uniqueQueryCount = new Set(queries).size;
+  const unusedQueryCount = getUnusedQueries().length;
 
   return (
     <>
       <div className="font-sans flex flex-col items-center justify-center min-h-[calc(100vh-56px)] gap-4 py-6 bg-white dark:bg-[#121212] text-black dark:text-white">
-        <ToastContainer />
+        <ToastContainer theme={theme} />
         <h1 className="text-center text-4xl font-bold text-orange-600 dark:text-orange-300">
           Bing Search Bot
         </h1>
@@ -335,8 +424,16 @@ function App() {
             id="numSearches"
             value={numSearches}
             min={1}
-            max={50}
-            onChange={(e) => setNumSearches(e.target.value)}
+            max={MAX_SEARCHES}
+            error={numSearchesError ?? undefined}
+            onChange={(e) => {
+              const value = e.target.value;
+              setNumSearches(value);
+              setNumSearchesError(
+                value.trim() === '' ? null : getNumSearchesError(value)
+              );
+            }}
+            onBlur={() => setNumSearchesError(getNumSearchesError(numSearches))}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !isSearchingRef.current) {
                 scheduleSearches();
@@ -351,6 +448,9 @@ function App() {
               id="delayMin"
               value={delayMin}
               min={1}
+              max={MAX_DELAY_SECONDS}
+              aria-invalid={delayError ? true : undefined}
+              aria-describedby={delayError ? 'delay-error' : undefined}
               onChange={handleDelayMinChange}
               onBlur={handleDelayBlur}
             />
@@ -360,10 +460,22 @@ function App() {
               id="delayMax"
               value={delayMax}
               min={1}
+              max={MAX_DELAY_SECONDS}
+              aria-invalid={delayError ? true : undefined}
+              aria-describedby={delayError ? 'delay-error' : undefined}
               onChange={handleDelayMaxChange}
               onBlur={handleDelayBlur}
             />
           </div>
+          {delayError && (
+            <p
+              id="delay-error"
+              role="alert"
+              className="text-xs text-red-600 dark:text-red-400 max-w-64 text-center"
+            >
+              {delayError}
+            </p>
+          )}
 
           <label className="flex items-center gap-2 text-sm text-orange-700 dark:text-orange-200">
             <input
@@ -374,7 +486,9 @@ function App() {
             Single tab mode
           </label>
 
-
+          <p className="text-xs text-orange-700 dark:text-orange-200">
+            {unusedQueryCount} of {uniqueQueryCount} queries unused
+          </p>
         </div>
 
         {isSearching && (
@@ -391,9 +505,7 @@ function App() {
           <Button onClick={stopSearches} disabled={!isSearching}>
             Stop Searches
           </Button>
-          <Button onClick={closeAllTabsHandler}>
-            Close all Tabs
-          </Button>
+          <Button onClick={closeAllTabsHandler}>Close all Tabs</Button>
         </div>
 
         <div className="flex flex-col items-center gap-1">
@@ -407,10 +519,7 @@ function App() {
             ref={fileInputRef}
             className="hidden"
           />
-          <Button
-            size="sm"
-            onClick={() => fileInputRef.current?.click()}
-          >
+          <Button size="sm" onClick={() => fileInputRef.current?.click()}>
             Choose file
           </Button>
           {importFileName && (
@@ -427,7 +536,7 @@ function App() {
               <button
                 type="button"
                 onClick={clearHistory}
-                className="text-xs text-orange-600 dark:text-orange-300 hover:text-orange-500 dark:hover:text-orange-400"
+                className="text-xs text-orange-600 dark:text-orange-300 hover:text-orange-500 dark:hover:text-orange-400 cursor-pointer"
               >
                 Clear
               </button>
@@ -440,14 +549,13 @@ function App() {
           </div>
         )}
 
-        <ModalContainer />
+        <ModalContainer onOpenChange={setModalOpen} />
       </div>
       <footer className="text-center text-sm text-black dark:text-white flex flex-col justify-center items-center p-2">
         <span className="text-orange-700 dark:text-orange-300">
           Bing Search Bot
         </span>
       </footer>
-      <Analytics />
     </>
   );
 }

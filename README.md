@@ -30,6 +30,8 @@ Bing Search Bot é uma aplicação web em React que automatiza buscas no Bing a 
 3. (Opcional) Ative o **modo de aba única**.
 4. (Opcional) **Importe** um arquivo `.txt` (uma consulta por linha) ou `.json` (array de strings).
 5. Clique em **Start Searches** para iniciar. Permita pop-ups no navegador.
+
+> **Pop-ups:** se o navegador bloquear a janela, o app mostra o aviso "Pop-up blocked" e para. Libere pop-ups para este site e inicie de novo. No modo de aba única, manter a aba aberta evita novos bloqueios.
 6. Clique em **Stop Searches** para interromper.
 7. Clique em **Close all Tabs** para fechar todas as abas abertas.
 
@@ -41,8 +43,10 @@ Bing Search Bot é uma aplicação web em React que automatiza buscas no Bing a 
 
 ### Pré-requisitos
 
-- [Node.js](https://nodejs.org/) 18+
+- [Node.js](https://nodejs.org/) 18 ou maior. A versão usada no desenvolvimento está em `.nvmrc` (22).
 - npm (ou yarn)
+
+Nota: use `npm ci` para instalar exatamente as versões do `package-lock.json`.
 
 ### Instalação
 
