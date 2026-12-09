@@ -16,6 +16,8 @@ Bing Search Bot é uma aplicação web em React que automatiza buscas no Bing a 
 - Parar buscas e fechar todas as abas abertas.
 - Instruções de uso em modal acessível.
 - Botão para trocar de tema manualmente (claro/escuro).
+- Validação de entrada (1 a 50 buscas; atraso de 1 a 300 s) com mensagens de erro inline.
+- Feedback visual alinhado ao tema (toasts e erros inline).
 
 ## Atalhos de teclado
 
@@ -34,6 +36,10 @@ Bing Search Bot é uma aplicação web em React que automatiza buscas no Bing a 
 > **Pop-ups:** se o navegador bloquear a janela, o app mostra o aviso "Pop-up blocked" e para. Libere pop-ups para este site e inicie de novo. No modo de aba única, manter a aba aberta evita novos bloqueios.
 6. Clique em **Stop Searches** para interromper.
 7. Clique em **Close all Tabs** para fechar todas as abas abertas.
+
+### Requisitos do navegador
+
+- Navegador moderno com suporte a pop-ups. Permita pop-ups para este site; caso contrário a busca para e exibe um aviso.
 
 ## Demonstração
 
